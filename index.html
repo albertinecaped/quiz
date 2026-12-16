@@ -219,7 +219,7 @@ var QR = (function () {
     bar.hidden = true; document.getElementById('timer').hidden = true; document.getElementById('who').textContent = '';
     app.innerHTML = '<div class="card"><h1>Start your quiz</h1><p class="sub">Type your username and the code your teacher gives you.</p>' +
       '<form id="f"><label for="u">Username</label><input type="text" id="u" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(store.get('qz_user') || '') + '">' +
-      '<label for="c">Quiz code</label><input type="text" id="c" inputmode="numeric" autocomplete="off" maxlength="7">' +
+      '<label for="c">Code</label><input type="text" id="c" inputmode="numeric" autocomplete="off" maxlength="7">' +
       '<div style="margin-top:18px"><button class="primary" id="go">Start</button></div><div class="problem" id="p">' + esc(problem || '') + '</div></form></div>';
     document.getElementById(store.get('qz_user') ? 'c' : 'u').focus();
     document.getElementById('f').onsubmit = function (e) {
@@ -229,7 +229,10 @@ var QR = (function () {
       call({ action: 'start', username: u, code: c }, 2).then(function (j) {
         go.disabled = false;
         if (!j.ok) { document.getElementById('p').textContent = j.problem || 'That didn\'t work.'; return; }
-        store.set('qz_user', u); store.set('qz_token', j.token);
+        store.set('qz_user', u);
+        // a full test's code: the test page takes over (test.html, full_test.sql)
+        if (j.kind === 'test') { try { localStorage.setItem('ft_token', j.token); localStorage.setItem('ft_user', u); } catch (e) {} location.href = 'test.html'; return; }
+        store.set('qz_token', j.token);
         begin(j);
       });
     };
