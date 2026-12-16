@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Capital Educators Quiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+:root { --navy: #003768; --blue: #1D6FB8; --pale: #EAF2FA; --line: #D5DEE8; --ink: #1B2430; --muted: #5F6B78; --ok: #1E6B40; --bad: #B42318; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #F5F8FB; color: var(--ink); font-family: Montserrat, Arial, sans-serif; }
+header { background: var(--navy); color: #fff; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+header .brand { font-weight: 700; letter-spacing: .02em; }
+header .who { font-size: 13px; opacity: .9; }
+.timer { font-variant-numeric: tabular-nums; font-weight: 700; background: rgba(255,255,255,.14); padding: 4px 10px; border-radius: 999px; }
+.timer.low { background: #F2A33A; color: #222; }
+main { max-width: 760px; margin: 0 auto; padding: 20px 16px 120px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
+h1 { font-size: 22px; margin: 0 0 6px; color: var(--navy); }
+p.sub { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+input[type=text] { width: 100%; font: 500 17px Montserrat, Arial, sans-serif; padding: 11px 12px; border: 1px solid #B8C4D2; border-radius: 8px; }
+input[type=text]:focus { outline: 2px solid var(--blue); border-color: var(--blue); }
+button { font: 600 15px Montserrat, Arial, sans-serif; border-radius: 8px; border: 1px solid var(--navy); padding: 10px 18px; cursor: pointer; background: #fff; color: var(--navy); }
+button.primary { background: var(--navy); color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+.problem { color: var(--bad); font-size: 14px; margin-top: 12px; min-height: 1em; }
+.nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+.nav button { min-width: 38px; padding: 6px 0; font-size: 13px; border-color: var(--line); color: var(--ink); }
+.nav button.done { background: var(--pale); border-color: #A9C6E4; }
+.nav button.here { border: 2px solid var(--navy); font-weight: 700; }
+.qhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; color: var(--muted); font-size: 13px; }
+.qhead b { color: var(--navy); font-size: 15px; }
+.choices { margin-top: 10px; display: grid; gap: 8px; }
+.choice { display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; padding: 10px 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-weight: 400; }
+.choice .let { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid #8696A8; display: grid; place-items: center; font: 600 13px Montserrat, Arial, sans-serif; }
+.choice.on { border-color: var(--navy); background: var(--pale); }
+.choice.on .let { background: var(--navy); border-color: var(--navy); color: #fff; }
+.choice .qr { max-width: none; font-size: 15px; }
+.choice .qr-p { margin: 0; }
+.sa input { max-width: 220px; font-size: 20px; text-align: center; letter-spacing: .05em; }
+.sa .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.status { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 10px 16px; }
+.status .in { max-width: 760px; margin: 0 auto; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.saved { font-size: 13px; color: var(--muted); }
+.saved.err { color: var(--bad); font-weight: 600; }
+.review { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 8px; margin: 14px 0; }
+.review div { border: 1px solid var(--line); border-radius: 8px; padding: 8px; text-align: center; font-size: 13px; }
+.review div.blank { border-color: #F2A33A; background: #FFF6E8; }
+.loading { color: var(--muted); padding: 30px 0; text-align: center; }
+</style>
+</head>
+<body>
+<header><div><div class="brand">Capital Educators</div><div class="who" id="who"></div></div><div class="timer" id="timer" hidden></div></header>
+<main id="app"><div class="loading">Loading...</div></main>
+<div class="status" id="bar" hidden><div class="in"><span class="saved" id="saved"></span><span><button id="prev">&larr; Back</button> <button id="next" class="primary">Next &rarr;</button></span></div></div>
+<script>
+// Draws a question-bank question (the content docx_reader.js makes) as HTML: math typeset with KaTeX, tables,
+// pictures, and charts redrawn as SVG from their numbers. Used by the Tests page and the score reports.
+//   QR.html(q, media, opts) -> HTML. q = {body, choices, short_answer}; media = {key: dataURI}; opts.mark = {right: 'B', picked: 'C'}
+//   QR.css: the styles it needs (Cambria-like serif for the words, KaTeX's own fonts for the math)
+var QR = (function () {
+  var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(new RegExp(String.fromCharCode(34), 'g'), '&quot;').replace(new RegExp(String.fromCharCode(39), 'g'), '&#39;'); };
+  function math(tex, display) {
+    try { return (typeof katex !== 'undefined') ? katex.renderToString(tex, { displayMode: !!display, throwOnError: false, strict: false, output: 'html' })
+                                                : '<code>' + esc(tex) + '</code>'; }
+    catch (e) { return '<code class="qr-bad" title="' + esc(e.message) + '">' + esc(tex) + '</code>'; }
+  }
+  function runs(rs) {
+    return (rs || []).map(function (r) {
+      if (r.br) return '<br>';
+      if (r.m != null) return r.display ? '<div class="qr-disp">' + math(r.m, true) + '</div>' : math(r.m, false);
+      var t = esc(r.x);
+      if (r.sup) t = '<sup>' + t + '</sup>'; if (r.sub) t = '<sub>' + t + '</sub>';
+      if (r.u) t = '<u>' + t + '</u>'; if (r.i) t = '<i>' + t + '</i>'; if (r.b) t = '<b>' + t + '</b>';
+      return t;
+    }).join('');
+  }
+  function blocks(bs, media) {
+    return (bs || []).map(function (b) {
+      if (b.t === 'p') return '<p class="qr-p' + (b.align === 'center' ? ' qr-c' : '') + (b.label ? ' qr-label' : '') + (b.bullet ? ' qr-bullet' : '') + '">' + runs(b.runs) + '</p>';
+      if (b.t === 'table') return '<table class="qr-t">' + b.rows.map(function (r, i) {
+        return '<tr>' + r.map(function (c) { var inner = blocks(c, media); return i === 0 ? '<th>' + inner + '</th>' : '<td>' + inner + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+      if (b.t === 'img') { var src = (media || {})[b.src]; return src ? '<div class="qr-fig"><img src="' + src + '" style="width:' + (b.w || 300) + 'px;max-width:100%" alt=""></div>' : '<div class="qr-miss">[picture missing]</div>'; }
+      if (b.t === 'chart') return '<div class="qr-fig">' + chart(b) + '</div>';
+      return '';
+    }).join('');
+  }
+  // ------------------------------------------------------------ charts (bar and line), close to how Word drew them
+  function nice(max) { var p = Math.pow(10, Math.floor(Math.log10(max || 1))), n = max / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+  // scatterplots: numbers on both axes, a grid, the points, and the line of best fit when Word had one
+  function xy(c) {
+    var W = 440, H = 340, left = c.y.title ? 64 : 46, right = 14, top = 12, bottom = c.x.title ? 52 : 34;
+    var xs = [], ys = []; c.series.forEach(function (se) { se.xs.forEach(function (v, i) { if (!isNaN(v) && !isNaN(se.values[i])) { xs.push(v); ys.push(se.values[i]); } }); });
+    var rng = function (ax, vals) {
+      var lo = ax.min != null ? ax.min : Math.min(0, Math.min.apply(null, vals)), st = ax.step || nice((Math.max.apply(null, vals) - lo) / 6);
+      var hi = ax.max != null ? ax.max : Math.ceil(Math.max.apply(null, vals) / st) * st; return { lo: lo, hi: hi, st: st };
+    };
+    var X = rng(c.x, xs), Y = rng(c.y, ys), pw = W - left - right, ph = H - top - bottom;
+    var px = function (v) { return left + (v - X.lo) / (X.hi - X.lo || 1) * pw; }, py = function (v) { return top + ph - (v - Y.lo) / (Y.hi - Y.lo || 1) * ph; };
+    var dp = function (st) { return String(st).indexOf('.') >= 0 ? String(st).split('.')[1].length : 0; };
+    var s = '<svg class="qr-chart" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" font-family="Calibri, Carlito, Arial, sans-serif" font-size="12">';
+    for (var g = X.lo; g <= X.hi + 1e-9; g += X.st) s += '<line x1="' + px(g) + '" x2="' + px(g) + '" y1="' + top + '" y2="' + (top + ph) + '" stroke="#D9D9D9"/><text x="' + px(g) + '" y="' + (top + ph + 16) + '" text-anchor="middle">' + g.toFixed(dp(X.st)) + '</text>';
+    for (g = Y.lo; g <= Y.hi + 1e-9; g += Y.st) s += '<line x1="' + left + '" x2="' + (left + pw) + '" y1="' + py(g) + '" y2="' + py(g) + '" stroke="#D9D9D9"/><text x="' + (left - 6) + '" y="' + (py(g) + 4) + '" text-anchor="end">' + g.toFixed(dp(Y.st)) + '</text>';
+    s += '<line x1="' + left + '" x2="' + (left + pw) + '" y1="' + (top + ph) + '" y2="' + (top + ph) + '" stroke="#000"/><line x1="' + left + '" x2="' + left + '" y1="' + top + '" y2="' + (top + ph) + '" stroke="#000"/>';
+    c.series.forEach(function (se) {
+      se.xs.forEach(function (v, i) { s += '<circle cx="' + px(v).toFixed(1) + '" cy="' + py(se.values[i]).toFixed(1) + '" r="3.5" fill="#000"/>'; });
+      if (se.trend && se.xs.length > 1) {   // least-squares line, drawn across the plot
+        var n = se.xs.length, mx = se.xs.reduce(function (a, b) { return a + b; }, 0) / n, my = se.values.reduce(function (a, b) { return a + b; }, 0) / n;
+        var sxy = 0, sxx = 0; se.xs.forEach(function (v, i) { sxy += (v - mx) * (se.values[i] - my); sxx += (v - mx) * (v - mx); });
+        var m = sxx ? sxy / sxx : 0, b = my - m * mx, x1 = X.lo, x2 = X.hi, cl = function (x) { return Math.max(Y.lo, Math.min(Y.hi, m * x + b)); };
+        s += '<line x1="' + px(x1).toFixed(1) + '" y1="' + py(cl(x1)).toFixed(1) + '" x2="' + px(x2).toFixed(1) + '" y2="' + py(cl(x2)).toFixed(1) + '" stroke="#000" stroke-width="1.5"/>';
+      }
+    });
+    if (c.x.title) s += '<text x="' + (left + pw / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(c.x.title) + '</text>';
+    if (c.y.title) s += '<text transform="translate(16 ' + (top + ph / 2) + ') rotate(-90)" text-anchor="middle">' + esc(c.y.title) + '</text>';
+    return s + '</svg>';
+  }
+  function chart(c) {
+    if (c.kind === 'xy' && c.series && c.series.length) return xy(c);
+    if (c.missing || !c.series || !c.series.length) return '<div class="qr-miss">[chart missing]</div>';
+    var W = Math.max(360, Math.min(640, c.w || 520)), H = Math.max(220, Math.min(420, c.h || 300));
+    var top = c.title ? 34 : 12, left = c.ylabel ? 62 : 44, right = 14, legendH = c.legend && c.series.length > 1 ? 22 * Math.ceil(c.series.length / 2) : 0, bottom = 34 + (c.xlabel ? 18 : 0) + legendH;
+    // many or long category names: slant them so they don't run into each other
+    var catN = (c.cats || []).length || 1, longest = Math.max.apply(null, [0].concat((c.cats || []).map(function (t) { return String(t).length; })));
+    var slant = longest * 6.2 > (W - left - right) / catN; if (slant) { bottom += Math.min(110, longest * 5.4); H += Math.min(110, longest * 5.4); var needL = Math.min(110, longest * 4.6) - (W - left - right) / catN / 2; if (needL > left) { W += needL - left; left = needL; } }
+    var all = []; c.series.forEach(function (s) { s.values.forEach(function (v) { if (!isNaN(v)) all.push(v); }); });
+    var lo = c.min != null ? c.min : Math.min(0, Math.min.apply(null, all)), step = c.step || nice((Math.max.apply(null, all) - lo) / 5), hi = c.max != null ? c.max : Math.ceil(Math.max.apply(null, all) / step) * step;
+    var pw = W - left - right, ph = H - top - bottom, y = function (v) { return top + ph - (v - lo) / (hi - lo || 1) * ph; };
+    var dec = String(step).indexOf('.') >= 0 ? String(step).split('.')[1].length : 0;
+    if (c.numFmt && /0\.(0+)/.test(c.numFmt)) dec = /0\.(0+)/.exec(c.numFmt)[1].length;
+    var fills = ['#FFFFFF', '#A6A6A6', '#000000', '#595959', '#D9D9D9'];
+    var s = '<svg class="qr-chart" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" font-family="Calibri, Carlito, Arial, sans-serif" font-size="12">';
+    if (c.title) s += '<text x="' + (left + pw / 2) + '" y="18" text-anchor="middle" font-size="13">' + esc(c.title) + '</text>';
+    for (var g = lo; g <= hi + 1e-9; g += step) s += '<line x1="' + left + '" x2="' + (left + pw) + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="#D9D9D9"/><text x="' + (left - 6) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g.toFixed(dec) + '</text>';
+    s += '<line x1="' + left + '" x2="' + (left + pw) + '" y1="' + y(lo) + '" y2="' + y(lo) + '" stroke="#000"/>';
+    var n = c.cats.length || (c.series[0].values || []).length, bw = pw / n;
+    if (c.kind === 'line' || c.kind === 'scatter') {
+      c.series.forEach(function (se, k) {
+        var pts = se.values.map(function (v, i) { return (left + bw * (i + 0.5)).toFixed(1) + ',' + y(v).toFixed(1); });
+        s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + (se.color || ['#000', '#7F7F7F', '#404040'][k % 3]) + '" stroke-width="2"/>';
+        se.values.forEach(function (v, i) { s += '<circle cx="' + (left + bw * (i + 0.5)) + '" cy="' + y(v) + '" r="3" fill="' + (se.color || '#000') + '"/>'; });
+      });
+    } else {
+      var gw = bw * 0.7, each = gw / c.series.length;
+      c.series.forEach(function (se, k) {
+        se.values.forEach(function (v, i) {
+          var x = left + bw * i + (bw - gw) / 2 + each * k, yv = y(Math.max(v, lo)), fill = se.color || fills[k % fills.length];
+          s += '<rect x="' + x.toFixed(1) + '" y="' + yv.toFixed(1) + '" width="' + (each - 1).toFixed(1) + '" height="' + (y(lo) - yv).toFixed(1) + '" fill="' + fill + '" stroke="#000" stroke-width="0.8"/>';
+          if (se.labels) s += '<text x="' + (x + each / 2).toFixed(1) + '" y="' + (yv - 4).toFixed(1) + '" text-anchor="middle" font-size="11">' + esc(String(v)) + '</text>';
+        });
+      });
+    }
+    (c.cats || []).forEach(function (t, i) {
+      var cx = left + bw * (i + 0.5);
+      s += slant ? '<text transform="translate(' + cx.toFixed(1) + ' ' + (top + ph + 12) + ') rotate(-40)" text-anchor="end">' + esc(t) + '</text>'
+                 : '<text x="' + cx + '" y="' + (top + ph + 16) + '" text-anchor="middle">' + esc(t) + '</text>';
+    });
+    if (c.xlabel) s += '<text x="' + (left + pw / 2) + '" y="' + (slant ? H - legendH - 6 : top + ph + 34) + '" text-anchor="middle">' + esc(c.xlabel) + '</text>';
+    if (c.ylabel) s += '<text transform="translate(14 ' + (top + ph / 2) + ') rotate(-90)" text-anchor="middle">' + esc(c.ylabel) + '</text>';
+    if (legendH) c.series.forEach(function (se, k) {
+      var lx = left + (k % 2) * (pw / 2), ly = H - legendH + 6 + Math.floor(k / 2) * 20;
+      s += '<rect x="' + lx + '" y="' + ly + '" width="12" height="12" fill="' + (se.color || fills[k % fills.length]) + '" stroke="#000" stroke-width="0.8"/><text x="' + (lx + 18) + '" y="' + (ly + 10) + '">' + esc(se.name) + '</text>';
+    });
+    return s + '</svg>';
+  }
+  function html(q, media, opts) {
+    opts = opts || {};
+    var mark = opts.mark || {};
+    var h = '<div class="qr">' + blocks(q.body, media);
+    if (q.choices && q.choices.length) h += '<div class="qr-ch">' + q.choices.map(function (c) {
+      var cls = c.letter === mark.right ? ' right' : '', picked = mark.picked && c.letter === String(mark.picked).toUpperCase();
+      if (picked && c.letter !== mark.right) cls += ' wrong';
+      return '<div class="qr-c1' + cls + '"><span class="qr-l">' + c.letter + ')</span><div>' + blocks(c.body, media) + '</div>' +
+             (picked ? '<span class="qr-tag' + (c.letter === mark.right ? ' qr-ok">their answer ✓' : '">their answer') + '</span>' : (c.letter === mark.right && mark.right ? '<span class="qr-tag qr-ok">correct</span>' : '')) + '</div>';
+    }).join('') + '</div>';
+    else if (q.short_answer) h += '<div class="qr-sa">Student-produced response' + (mark.right ? ': correct answer <b>' + esc(mark.right) + '</b>' : '') + (mark.picked ? ' · their answer <b>' + esc(mark.picked) + '</b>' : '') + '</div>';
+    return h + '</div>';
+  }
+  var css = ".qr{font-family:Cambria,Caladea,'Times New Roman',serif;font-size:15px;line-height:1.45;color:#111;max-width:560px}" +
+    ".qr-p{margin:0 0 10px}.qr-c{text-align:center}.qr-label{font-weight:700;margin-bottom:2px}.qr-bullet{padding-left:18px;text-indent:-12px}.qr-bullet:before{content:'• '}" +
+    ".qr-disp{margin:6px 0;text-align:center}.qr .katex{font-size:1.08em}" +
+    ".qr-t{border-collapse:collapse;margin:6px auto 12px;font-size:14px}.qr-t th,.qr-t td{border:1px solid #333;padding:3px 8px;text-align:center}.qr-t th{font-weight:700}.qr-t .qr-p{margin:0}" +
+    ".qr-fig{margin:6px 0 12px;text-align:center}.qr-chart{max-width:100%;height:auto}.qr-miss{color:#B42318;font-style:italic}" +
+    ".qr-ch{margin-top:4px}.qr-c1{display:flex;gap:8px;align-items:flex-start;margin:0 0 8px;padding:2px 6px;border-radius:6px}.qr-c1 .qr-p{margin:0}.qr-l{min-width:20px}" +
+    ".qr-c1.right{background:#E3F4E8}.qr-c1.wrong{background:#FBE0DC}.qr-tag{margin:0 0 0 auto;padding:0;background:none;align-self:center;font:600 11px Montserrat,Arial,sans-serif;color:#9B2C1F;white-space:nowrap}.qr-tag.qr-ok{color:#1E6B40}" +
+    ".qr-sa{font:13px Montserrat,Arial,sans-serif;color:#505050;margin-top:6px}.qr-bad{color:#B42318}";
+  if (typeof document !== 'undefined' && !document.getElementById('qr-css')) { var st = document.createElement('style'); st.id = 'qr-css'; st.textContent = css; document.head.appendChild(st); }
+  return { html: html, css: css, math: math };
+})();
+
+</script>
+<script>
+(function () {
+  var API = 'https://bbubwkbtpayhrovizxte.supabase.co/functions/v1/quiz';
+  var app = document.getElementById('app'), bar = document.getElementById('bar'), savedEl = document.getElementById('saved');
+  var S = { token: null, count: 0, pos: 1, answered: {}, left: null, title: '', name: '', cache: {}, pending: {}, ending: false };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); };
+  var store = { get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+                set: function (k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} } };
+
+  function call(body, tries) {
+    tries = tries == null ? 3 : tries;
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .catch(function () { return { ok: false, retry: true, problem: 'No connection.' }; })
+      .then(function (j) {
+        if (j && j.retry && tries > 1) return new Promise(function (res) { setTimeout(res, 1500); }).then(function () { return call(body, tries - 1); });
+        return j || { ok: false, problem: 'No answer.' };
+      });
+  }
+
+  // ---------------------------------------------------------------- sign in
+  function signIn(problem) {
+    bar.hidden = true; document.getElementById('timer').hidden = true; document.getElementById('who').textContent = '';
+    app.innerHTML = '<div class="card"><h1>Start your quiz</h1><p class="sub">Type your username and the code your teacher gives you.</p>' +
+      '<form id="f"><label for="u">Username</label><input type="text" id="u" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(store.get('qz_user') || '') + '">' +
+      '<label for="c">Quiz code</label><input type="text" id="c" inputmode="numeric" autocomplete="off" maxlength="7">' +
+      '<div style="margin-top:18px"><button class="primary" id="go">Start</button></div><div class="problem" id="p">' + esc(problem || '') + '</div></form></div>';
+    document.getElementById(store.get('qz_user') ? 'c' : 'u').focus();
+    document.getElementById('f').onsubmit = function (e) {
+      e.preventDefault();
+      var u = document.getElementById('u').value.trim(), c = document.getElementById('c').value.trim(), go = document.getElementById('go');
+      go.disabled = true; document.getElementById('p').textContent = '';
+      call({ action: 'start', username: u, code: c }, 2).then(function (j) {
+        go.disabled = false;
+        if (!j.ok) { document.getElementById('p').textContent = j.problem || 'That didn\'t work.'; return; }
+        store.set('qz_user', u); store.set('qz_token', j.token);
+        begin(j);
+      });
+    };
+  }
+
+  function begin(j) {
+    S.token = j.token || S.token; S.count = j.count; S.answered = j.answered || {}; S.title = j.title; S.name = j.first_name || '';
+    S.left = j.seconds_left; S.ending = false;
+    document.getElementById('who').textContent = S.title + (S.name ? ' · ' + S.name : '');
+    startTimer();
+    show(firstBlank());
+  }
+  function firstBlank() { for (var i = 1; i <= S.count; i++) if (!S.answered[i]) return i; return 1; }
+
+  // ---------------------------------------------------------------- timer
+  var tick = null, endsAt = null;
+  function startTimer() {
+    var t = document.getElementById('timer');
+    clearInterval(tick);
+    if (S.left == null) { t.hidden = true; return; }
+    endsAt = Date.now() + S.left * 1000; t.hidden = false;
+    var draw = function () {
+      var s = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+      t.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      t.className = 'timer' + (s <= 60 ? ' low' : '');
+      if (s <= 0) { clearInterval(tick); submit(true); }
+    };
+    draw(); tick = setInterval(draw, 1000);
+  }
+
+  // ---------------------------------------------------------------- one question
+  function load(pos) {
+    if (S.cache[pos]) return Promise.resolve(S.cache[pos]);
+    return call({ action: 'question', token: S.token, position: pos }).then(function (j) { if (j.ok) S.cache[pos] = j; return j; });
+  }
+  function show(pos) {
+    S.pos = pos;
+    app.innerHTML = '<div class="loading">Loading question ' + pos + '...</div>';
+    load(pos).then(function (j) {
+      if (!j.ok) { if (/sign in/i.test(j.problem || '')) return signIn(j.problem); app.innerHTML = '<div class="card problem">' + esc(j.problem) + '</div>'; return; }
+      if (S.pos !== pos) return;
+      draw(j);
+      // fetch the next one ahead, so moving on is instant
+      if (pos < S.count) load(pos + 1);
+    });
+  }
+  function navHtml() {
+    var h = '<div class="nav">';
+    for (var i = 1; i <= S.count; i++) h += '<button data-go="' + i + '" class="' + (S.answered[i] ? 'done' : '') + (i === S.pos ? ' here' : '') + '">' + i + '</button>';
+    return h + '<button data-go="review">Review</button></div>';
+  }
+  function draw(j) {
+    var q = j.content || {}, mine = S.answered[S.pos] || '';
+    var h = navHtml() + '<div class="card"><div class="qhead"><b>Question ' + S.pos + '</b><span>of ' + S.count + '</span></div>' + QR.html({ body: q.body }, j.media);
+    if (j.short_answer) {
+      h += '<div class="sa"><label for="sa">Your answer</label><input type="text" id="sa" inputmode="text" maxlength="6" autocomplete="off" value="' + esc(mine) + '">' +
+           '<div class="hint">A number: digits, a decimal point, a fraction bar (/) or a minus sign; up to 6 characters.</div></div>';
+    } else {
+      h += '<div class="choices">' + (q.choices || []).map(function (c) {
+        return '<button class="choice' + (mine === c.letter ? ' on' : '') + '" data-pick="' + esc(c.letter) + '"><span class="let">' + esc(c.letter) + '</span>' + QR.html({ body: c.body }, j.media) + '</button>';
+      }).join('') + '</div>';
+    }
+    app.innerHTML = h + '</div>';
+    bar.hidden = false;
+    document.getElementById('prev').disabled = S.pos === 1;
+    document.getElementById('next').textContent = S.pos === S.count ? 'Review →' : 'Next →';
+    app.querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () { pick(b.getAttribute('data-pick')); }; });
+    app.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { var g = b.getAttribute('data-go'); g === 'review' ? review() : show(+g); }; });
+    var sa = document.getElementById('sa');
+    if (sa) {
+      var timer = null;
+      sa.oninput = function () { clearTimeout(timer); timer = setTimeout(function () { save(S.pos, sa.value.trim()); }, 700); };
+      sa.onblur = function () { clearTimeout(timer); save(S.pos, sa.value.trim()); };
+      sa.onkeydown = function (e) { if (e.key === 'Enter') { sa.blur(); move(1); } };
+    }
+  }
+  function pick(letter) {
+    app.querySelectorAll('[data-pick]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-pick') === letter); });
+    save(S.pos, letter);
+  }
+
+  // ---------------------------------------------------------------- saving every answer as it is chosen
+  var inFlight = 0;
+  function save(pos, resp) {
+    if ((S.answered[pos] || '') === (resp || '') && !S.pending[pos]) return;
+    var before = S.answered[pos];
+    S.answered[pos] = resp; S.pending[pos] = resp;
+    var nb = app.querySelector('[data-go="' + pos + '"]'); if (nb) nb.classList.toggle('done', !!resp);
+    inFlight++; setSaved('Saving...');
+    call({ action: 'save', token: S.token, position: pos, response: resp }).then(function (j) {
+      inFlight--;
+      if (j.ok) {
+        if (S.pending[pos] === resp) delete S.pending[pos];
+        if (j.seconds_left != null) { S.left = j.seconds_left; endsAt = Date.now() + S.left * 1000; }
+        setSaved(inFlight ? 'Saving...' : 'All answers saved ✓');
+      } else if (j.closed) {
+        finished('This quiz is closed. Your saved answers have been kept.');
+      } else if (j.retry) {
+        setSaved('Not saved: no connection. Trying again...', true);
+        setTimeout(function () { if (S.pending[pos] === resp) { S.answered[pos] = before; save(pos, resp); } }, 3000);
+      } else {
+        S.answered[pos] = before; delete S.pending[pos];
+        setSaved(j.problem || 'Not saved.', true);
+      }
+    });
+  }
+  function setSaved(t, err) { savedEl.textContent = t; savedEl.className = 'saved' + (err ? ' err' : ''); }
+  function move(d) { var p = S.pos + d; if (p < 1) return; if (p > S.count) return review(); show(p); }
+  document.getElementById('prev').onclick = function () { move(-1); };
+  document.getElementById('next').onclick = function () { move(1); };
+
+  // ---------------------------------------------------------------- review and hand in
+  function review() {
+    S.pos = 0; bar.hidden = true;
+    var blank = 0, cells = '';
+    for (var i = 1; i <= S.count; i++) { var a = S.answered[i]; if (!a) blank++; cells += '<div class="' + (a ? '' : 'blank') + '" data-go="' + i + '" style="cursor:pointer">' + i + '<br><b>' + (a ? esc(a) : '—') + '</b></div>'; }
+    app.innerHTML = '<div class="card"><h1>Review</h1><p class="sub">' + (blank ? blank + ' question' + (blank === 1 ? ' is' : 's are') + ' still blank. Tap a box to go back to it.' : 'Every question has an answer.') + '</p>' +
+      '<div class="review">' + cells + '</div><button class="primary" id="hand">Hand in my quiz</button> <button id="back">Back to the questions</button><div class="problem" id="p"></div></div>';
+    app.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { show(+b.getAttribute('data-go')); }; });
+    document.getElementById('back').onclick = function () { show(firstBlank()); };
+    document.getElementById('hand').onclick = function () { if (confirmHand()) submit(false); };
+  }
+  function confirmHand() { var b = document.getElementById('hand'); if (b.dataset.sure) return true; b.dataset.sure = 1; b.textContent = 'Tap again to hand in (you can\'t change answers after)'; return false; }
+  function submit(timeUp) {
+    if (S.ending) return; S.ending = true;
+    var wait = function () { return Object.keys(S.pending).length && inFlight ? new Promise(function (r) { setTimeout(r, 400); }).then(wait) : Promise.resolve(); };
+    wait().then(function () { return call({ action: 'submit', token: S.token }); }).then(function (j) {
+      if (!j.ok) { S.ending = false; return signIn(j.problem); }
+      finished(timeUp ? 'Time is up. Your quiz has been handed in.' : 'Your quiz has been handed in. Thank you!');
+    });
+  }
+  function finished(msg) {
+    clearInterval(tick); store.set('qz_token', null); bar.hidden = true; document.getElementById('timer').hidden = true;
+    app.innerHTML = '<div class="card"><h1>Done</h1><p class="sub">' + esc(msg) + '</p></div>';
+  }
+
+  // a page reload carries on with the same sign-in
+  var saved = store.get('qz_token');
+  if (saved) {
+    S.token = saved;
+    call({ action: 'question', token: saved, position: 1 }).then(function (j) {
+      if (j.ok && !j.submitted) { S.cache[1] = j; begin(j); } else { store.set('qz_token', null); signIn(); }
+    });
+  } else signIn();
+})();
+</script>
+</body>
+</html>
