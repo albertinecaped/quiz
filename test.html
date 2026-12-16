@@ -372,9 +372,9 @@ var QR = (function () {
     show('screen'); setFooter(false);
     $('title').textContent = 'Capital Educators Practice Test'; $('tools').innerHTML = ''; $('clock').textContent = '';
     $('dirBtn').classList.add('hidden'); $('hideBtn').classList.add('hidden'); $('who').textContent = ''; $('sync').textContent = '';
-    $('screen').innerHTML = '<form class="signin" id="f"><h1 style="text-align:left">Sign in</h1><p style="margin:0">Type your username and the code your teacher gives you.</p>' +
+    $('screen').innerHTML = '<form class="signin" id="f"><h1 style="text-align:left">Sign in</h1><p style="margin:0">Type your username and the PIN your teacher gives you.</p>' +
       '<label for="u">Username</label><input id="u" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(ls.get('ft_user') || '') + '">' +
-      '<label for="c">Code</label><input id="c" inputmode="numeric" autocomplete="off" maxlength="7">' +
+      '<label for="c">PIN</label><input id="c" inputmode="numeric" autocomplete="off" maxlength="7">' +
       '<div style="margin-top:20px"><button class="pill" id="go">Start</button></div><div class="problem" id="p">' + esc(problem || '') + '</div></form>';
     $('f').onsubmit = function (e) {
       e.preventDefault();
@@ -436,7 +436,7 @@ var QR = (function () {
       '<button class="tool" id="tMore">' + ICON.more + 'More</button>';
     if (rw) { $('tHl').onpointerdown = function (e) { e.preventDefault(); }; $('tHl').onclick = function (e) { e.stopPropagation(); hideTip(); highlight(); }; }
     else { $('tCalc').onclick = function (e) { e.stopPropagation(); panel('calc'); }; $('tRef').onclick = function (e) { e.stopPropagation(); panel('ref'); }; }
-    $('tMore').onclick = function (e) { e.stopPropagation(); pop('morepop', '<b>Your answers are safe</b><br>Each answer is saved to Capital Educators as you choose it, and kept on this computer too. If the internet drops, keep working. If your computer stops, sign in again with your username and code: you\'ll be back on this module with your answers, and the clock stops while you\'re away.'); };
+    $('tMore').onclick = function (e) { e.stopPropagation(); pop('morepop', '<b>Your answers are safe</b><br>Each answer is saved to Capital Educators as you choose it, and kept on this computer too. If the internet drops, keep working. If your computer stops, sign in again with your username and PIN: you\'ll be back on this module with your answers, and the clock stops while you\'re away.'); };
   }
 
   // ---------------------------------------------------------------- one question
