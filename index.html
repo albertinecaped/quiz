@@ -269,7 +269,8 @@ var QR = (function () {
     app.innerHTML = '<div class="card"><h1>Start your quiz</h1><p class="sub">Type your username and the PIN your teacher gives you.</p>' +
       '<form id="f"><label for="u">Username</label><input type="text" id="u" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(store.get('qz_user') || '') + '">' +
       '<label for="c">PIN</label><input type="text" id="c" inputmode="numeric" autocomplete="off" maxlength="7">' +
-      '<div style="margin-top:18px"><button class="primary" id="go">Start</button></div><div class="problem" id="p">' + esc(problem || '') + '</div></form></div>';
+      '<div style="margin-top:18px"><button class="primary" id="go">Start</button></div><div class="problem" id="p">' + esc(problem || '') + '</div></form>' +
+      '<p class="sub" style="margin:18px 0 0">Taking a full practice test and new to Capital Educators? <a href="test.html#new">Start here</a></p></div>';
     document.getElementById(store.get('qz_user') ? 'c' : 'u').focus();
     document.getElementById('f').onsubmit = function (e) {
       e.preventDefault();
