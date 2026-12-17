@@ -164,7 +164,7 @@ var QR = (function () {
   }
   function blocks(bs, media) {
     return (bs || []).map(function (b) {
-      if (b.t === 'p') return '<p class="qr-p' + (b.align === 'center' ? ' qr-c' : '') + (b.label ? ' qr-label' : '') + (b.bullet ? ' qr-bullet' : '') + '"' + (b.indent ? ' style="margin-left:' + (2 * Math.min(+b.indent || 0, 4)) + 'em"' : '') + '>' + runs(b.runs) + '</p>';
+      if (b.t === 'p') return '<p class="qr-p' + (b.align === 'center' ? ' qr-c' : '') + (b.label ? ' qr-label' : '') + (b.bullet ? ' qr-bullet' : '') + (b.note ? ' qr-note' : '') + '"' + (b.indent ? ' style="margin-left:' + (2 * Math.min(+b.indent || 0, 4)) + 'em"' : '') + '>' + runs(b.runs) + '</p>';
       if (b.t === 'table') return '<table class="qr-t">' + b.rows.map(function (r, i) {
         return '<tr>' + r.map(function (c) { var inner = blocks(c, media); return i === 0 ? '<th>' + inner + '</th>' : '<td>' + inner + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
       if (b.t === 'img') { var src = (media || {})[b.src]; return src ? '<div class="qr-fig"><img src="' + src + '" style="width:' + (b.w || 300) + 'px;max-width:100%" alt=""></div>' : '<div class="qr-miss">[picture missing]</div>'; }
@@ -187,7 +187,13 @@ var QR = (function () {
   function xy(c) {
     var W = 440, xt = c.x.title || c.xlabel, yt = c.y.title || c.ylabel;
     var tl = c.title ? wrap(c.title, W - 20, 6.6) : [], xl = xt ? wrap(xt, W - 70, 6.2) : [], yl = yt ? wrap(yt, 300, 6.2) : [];
-    var H = 340 + 16 * tl.length + 15 * Math.max(0, xl.length - 1), left = yt ? 50 + 15 * yl.length : 46, right = 14, top = tl.length ? 14 + 16 * tl.length : 12, bottom = xt ? 37 + 15 * xl.length : 34;
+    var named = c.series.filter(function (se) { return se.name; }).length > 1, legH = named ? 8 + 18 * c.series.length : 0;
+    var H = 340 + 16 * tl.length + 15 * Math.max(0, xl.length - 1) + legH, left = yt ? 50 + 15 * yl.length : 46, right = 14, top = tl.length ? 14 + 16 * tl.length : 12, bottom = (xt ? 37 + 15 * xl.length : 34) + legH;
+    // more than one series: each its own mark (all grey), and a legend
+    var mark = function (k, x, y) { x = x.toFixed(1); y = y.toFixed(1);
+      if (k % 3 === 0) return '<circle cx="' + x + '" cy="' + y + '" r="3.5" fill="#000"/>';
+      if (k % 3 === 1) return '<rect x="' + (x - 3.5) + '" y="' + (y - 3.5) + '" width="7" height="7" fill="#fff" stroke="#000" stroke-width="1.2"/>';
+      return '<path d="M' + x + ' ' + (y - 4.5) + 'L' + (+x + 4.5) + ' ' + (+y + 3.5) + 'L' + (x - 4.5) + ' ' + (+y + 3.5) + 'Z" fill="#7F7F7F"/>'; };
     var xs = [], ys = []; c.series.forEach(function (se) { se.xs.forEach(function (v, i) { if (!isNaN(v) && !isNaN(se.values[i])) { xs.push(v); ys.push(se.values[i]); } }); });
     var rng = function (ax, vals) {
       var lo = ax.min != null ? ax.min : Math.min(0, Math.min.apply(null, vals)), st = ax.step || nice((Math.max.apply(null, vals) - lo) / 6);
@@ -200,8 +206,8 @@ var QR = (function () {
     for (var g = X.lo; g <= X.hi + 1e-9; g += X.st) s += '<line x1="' + px(g) + '" x2="' + px(g) + '" y1="' + top + '" y2="' + (top + ph) + '" stroke="#D9D9D9"/><text x="' + px(g) + '" y="' + (top + ph + 16) + '" text-anchor="middle">' + g.toFixed(dp(X.st)) + '</text>';
     for (g = Y.lo; g <= Y.hi + 1e-9; g += Y.st) s += '<line x1="' + left + '" x2="' + (left + pw) + '" y1="' + py(g) + '" y2="' + py(g) + '" stroke="#D9D9D9"/><text x="' + (left - 6) + '" y="' + (py(g) + 4) + '" text-anchor="end">' + g.toFixed(dp(Y.st)) + '</text>';
     s += '<line x1="' + left + '" x2="' + (left + pw) + '" y1="' + (top + ph) + '" y2="' + (top + ph) + '" stroke="#000"/><line x1="' + left + '" x2="' + left + '" y1="' + top + '" y2="' + (top + ph) + '" stroke="#000"/>';
-    c.series.forEach(function (se) {
-      se.xs.forEach(function (v, i) { s += '<circle cx="' + px(v).toFixed(1) + '" cy="' + py(se.values[i]).toFixed(1) + '" r="3.5" fill="#000"/>'; });
+    c.series.forEach(function (se, k) {
+      se.xs.forEach(function (v, i) { if (!isNaN(v) && !isNaN(se.values[i])) s += mark(named ? k : 0, px(v), py(se.values[i])); });
       if (se.trend && se.xs.length > 1) {   // least-squares line, drawn across the plot
         var n = se.xs.length, mx = se.xs.reduce(function (a, b) { return a + b; }, 0) / n, my = se.values.reduce(function (a, b) { return a + b; }, 0) / n;
         var sxy = 0, sxx = 0; se.xs.forEach(function (v, i) { sxy += (v - mx) * (se.values[i] - my); sxx += (v - mx) * (v - mx); });
@@ -211,6 +217,7 @@ var QR = (function () {
     });
     if (tl.length) s += lines(tl, W / 2, 16, 16, 'text-anchor="middle" font-size="13"');
     if (xl.length) s += lines(xl, left + pw / 2, top + ph + 34, 15, 'text-anchor="middle"');
+    if (named) c.series.forEach(function (se, k) { var ly = H - legH + 8 + 18 * k; s += mark(k, left + 6, ly + 6) + '<text x="' + (left + 18) + '" y="' + (ly + 10) + '">' + esc(se.name || '') + '</text>'; });
     if (yl.length) s += '<g transform="translate(14 ' + (top + ph / 2) + ') rotate(-90)">' + lines(yl, 0, 0, 15, 'text-anchor="middle"') + '</g>';
     return s + '</svg>';
   }
@@ -291,7 +298,7 @@ var QR = (function () {
     return h + '</div>';
   }
   var css = ".qr{font-family:Cambria,Caladea,'Times New Roman',serif;font-size:15px;line-height:1.45;color:#111;max-width:560px}" +
-    ".qr-p{margin:0 0 10px}.qr-c{text-align:center}.qr-label{font-weight:700;margin-bottom:2px}.qr-bullet{padding-left:18px;text-indent:-12px}.qr-bullet:before{content:'• '}" +
+    ".qr-p{margin:0 0 10px}.qr-note{font-size:.85em;margin-top:-4px}.qr-c{text-align:center}.qr-label{font-weight:700;margin-bottom:2px}.qr-bullet{padding-left:18px;text-indent:-12px}.qr-bullet:before{content:'• '}" +
     ".qr-disp{margin:6px 0;text-align:center}.qr .katex{font-size:1.08em}" +
     ".qr-t{border-collapse:collapse;margin:6px auto 12px;font-size:14px}.qr-t th,.qr-t td{border:1px solid #333;padding:3px 8px;text-align:center}.qr-t th{font-weight:700}.qr-t .qr-p{margin:0}" +
     ".qr-fig{margin:6px 0 12px;text-align:center}.qr-chart{max-width:100%;height:auto}.qr-miss{color:#B42318;font-style:italic}" +
