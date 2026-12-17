@@ -731,7 +731,7 @@ var QR = (function () {
   }
   function done() {
     T.view = 'done'; show('screen'); setFooter(false); $('tools').innerHTML = ''; $('clock').textContent = ''; $('sync').textContent = '';
-    ls.set('ft_token', null);
+    ls.set('ft_token', null); ls.set('ft_user', null); ls.set('ft_pin', null);   // the next person on this computer starts with an empty box
     $('screen').innerHTML = '<h1>You\'re done</h1><p>Your answers have been handed in. You can close this page.</p>';
   }
 
