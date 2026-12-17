@@ -339,8 +339,9 @@ var QR = (function () {
   var T = { token: ls.get('ft_token'), st: null, qs: [], media: {}, i: 0, view: 'q', left: null, hidden: false,
             rev: {}, out: {}, hl: {}, abc: false, online: true, busy: false };
   function mod() { return T.st && T.st.module; }
-  function qkey() { return 'ft_q_' + (ls.get('ft_user') || '') + '_' + (mod() || ''); }      // answers not yet confirmed by AWare
-  function lkey(k) { return 'ft_' + k + '_' + (ls.get('ft_user') || '') + '_' + (mod() || ''); } // marks, cross-outs, highlights (this computer only)
+  // kept per test sitting (its PIN), so a second test taken on the same computer never starts with the first one's place, marks or cross-outs
+  function qkey() { return 'ft_q_' + (ls.get('ft_user') || '') + '_' + (ls.get('ft_pin') || '') + '_' + (mod() || ''); }      // answers not yet confirmed by AWare
+  function lkey(k) { return 'ft_' + k + '_' + (ls.get('ft_user') || '') + '_' + (ls.get('ft_pin') || '') + '_' + (mod() || ''); } // marks, cross-outs, highlights (this computer only)
 
   // every request; a failed one comes back as {offline: true}
   function call(body) {
@@ -427,13 +428,13 @@ var QR = (function () {
       '<div style="margin-top:20px"><button class="pill" id="go">Start</button></div><div class="problem" id="p">' + esc(problem || '') + '</div></form>';
     $('f').onsubmit = function (e) {
       e.preventDefault();
-      var u = $('u').value.trim(), go = $('go'); go.disabled = true; $('p').textContent = '';
+      var u = $('u').value.trim(), pin = $('c').value.trim(), go = $('go'); go.disabled = true; $('p').textContent = '';
       call({ action: 'start', username: u, code: $('c').value.trim() }).then(function (j) {
         go.disabled = false;
         if (j.offline) { $('p').textContent = 'No connection. Check the internet and try again.'; return; }
         if (!j.ok) { $('p').textContent = j.problem || 'That didn\'t work.'; return; }
         if (j.kind !== 'test') { location.href = './'; return; }
-        ls.set('ft_user', u); ls.set('ft_token', j.token); T.token = j.token; enter(j);
+        ls.set('ft_user', u); ls.set('ft_pin', pin); ls.set('ft_token', j.token); T.token = j.token; T.qs = []; enter(j);
       });
     };
   }
