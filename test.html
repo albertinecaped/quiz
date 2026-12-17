@@ -173,10 +173,21 @@ var QR = (function () {
     }).join('');
   }
   // ------------------------------------------------------------ charts (bar and line), close to how Word drew them
+  // long words in a chart (titles, axis titles, legend names) are wrapped onto several lines to fit the space they have
+  function wrap(t, maxPx, perChar) {
+    var words = String(t || '').split(/\s+/).filter(Boolean), lines = [], cur = '';
+    words.forEach(function (w) { var nx = cur ? cur + ' ' + w : w; if (cur && nx.length * perChar > maxPx) { lines.push(cur); cur = w; } else cur = nx; });
+    if (cur) lines.push(cur); return lines.length ? lines : [''];
+  }
+  function lines(arr, x, y, dy, attrs) {
+    return '<text x="' + x + '" y="' + y + '" ' + (attrs || '') + '>' + arr.map(function (l, i) { return '<tspan x="' + x + '" dy="' + (i ? dy : 0) + '">' + esc(l) + '</tspan>'; }).join('') + '</text>';
+  }
   function nice(max) { var p = Math.pow(10, Math.floor(Math.log10(max || 1))), n = max / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
   // scatterplots: numbers on both axes, a grid, the points, and the line of best fit when Word had one
   function xy(c) {
-    var W = 440, H = 340, left = c.y.title ? 64 : 46, right = 14, top = 12, bottom = c.x.title ? 52 : 34;
+    var W = 440, xt = c.x.title || c.xlabel, yt = c.y.title || c.ylabel;
+    var tl = c.title ? wrap(c.title, W - 20, 6.6) : [], xl = xt ? wrap(xt, W - 70, 6.2) : [], yl = yt ? wrap(yt, 300, 6.2) : [];
+    var H = 340 + 16 * tl.length + 15 * Math.max(0, xl.length - 1), left = yt ? 50 + 15 * yl.length : 46, right = 14, top = tl.length ? 14 + 16 * tl.length : 12, bottom = xt ? 37 + 15 * xl.length : 34;
     var xs = [], ys = []; c.series.forEach(function (se) { se.xs.forEach(function (v, i) { if (!isNaN(v) && !isNaN(se.values[i])) { xs.push(v); ys.push(se.values[i]); } }); });
     var rng = function (ax, vals) {
       var lo = ax.min != null ? ax.min : Math.min(0, Math.min.apply(null, vals)), st = ax.step || nice((Math.max.apply(null, vals) - lo) / 6);
@@ -198,18 +209,27 @@ var QR = (function () {
         s += '<line x1="' + px(x1).toFixed(1) + '" y1="' + py(cl(x1)).toFixed(1) + '" x2="' + px(x2).toFixed(1) + '" y2="' + py(cl(x2)).toFixed(1) + '" stroke="#000" stroke-width="1.5"/>';
       }
     });
-    if (c.x.title) s += '<text x="' + (left + pw / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(c.x.title) + '</text>';
-    if (c.y.title) s += '<text transform="translate(16 ' + (top + ph / 2) + ') rotate(-90)" text-anchor="middle">' + esc(c.y.title) + '</text>';
+    if (tl.length) s += lines(tl, W / 2, 16, 16, 'text-anchor="middle" font-size="13"');
+    if (xl.length) s += lines(xl, left + pw / 2, top + ph + 34, 15, 'text-anchor="middle"');
+    if (yl.length) s += '<g transform="translate(14 ' + (top + ph / 2) + ') rotate(-90)">' + lines(yl, 0, 0, 15, 'text-anchor="middle"') + '</g>';
     return s + '</svg>';
   }
   function chart(c) {
     if (c.kind === 'xy' && c.series && c.series.length) return xy(c);
     if (c.missing || !c.series || !c.series.length) return '<div class="qr-miss">[chart missing]</div>';
     var W = Math.max(360, Math.min(640, c.w || 520)), H = Math.max(220, Math.min(420, c.h || 300));
-    var top = c.title ? 34 : 12, left = c.ylabel ? 62 : 44, right = 14, legendH = c.legend && c.series.length > 1 ? 22 * Math.ceil(c.series.length / 2) : 0, bottom = 34 + (c.xlabel ? 18 : 0) + legendH;
+    var tl = c.title ? wrap(c.title, W - 20, 6.6) : [], yl = c.ylabel ? wrap(c.ylabel, Math.max(160, H - 90), 6.2) : [];
+    var xl = c.xlabel ? wrap(c.xlabel, W - 90, 6.2) : [];
+    var top = tl.length ? 14 + 16 * tl.length : 12, left = yl.length ? 48 + 15 * yl.length : 44, right = 14, bottom0 = 34 + 18 * xl.length;
+    // the legend: two names to a row when they fit, else one to a row, each wrapped to the width it has
+    var showLeg = c.legend && c.series.length > 1, legW = W - 40, two = showLeg && c.series.every(function (se) { return String(se.name || '').length * 6.2 <= legW / 2 - 24; });
+    var legL = showLeg ? c.series.map(function (se) { return wrap(se.name, (two ? legW / 2 : legW) - 24, 6.2); }) : [];
+    var legRows = []; if (showLeg) { if (two) for (var lr = 0; lr < legL.length; lr += 2) legRows.push(Math.max(legL[lr].length, (legL[lr + 1] || []).length)); else legL.forEach(function (l) { legRows.push(l.length); }); }
+    var legendH = legRows.reduce(function (a, n) { return a + 6 + 15 * n; }, 0) + (showLeg ? 6 : 0), bottom = bottom0 + legendH;
+    H += 16 * Math.max(0, tl.length - 1) + 15 * Math.max(0, xl.length - 1) + Math.max(0, legendH - (showLeg ? 22 * Math.ceil(c.series.length / 2) : 0));
     // many or long category names: slant them so they don't run into each other
     var catN = (c.cats || []).length || 1, longest = Math.max.apply(null, [0].concat((c.cats || []).map(function (t) { return String(t).length; })));
-    var slant = longest * 6.2 > (W - left - right) / catN; if (slant) { bottom += Math.min(110, longest * 5.4); H += Math.min(110, longest * 5.4); var needL = Math.min(110, longest * 4.6) - (W - left - right) / catN / 2; if (needL > left) { W += needL - left; left = needL; } }
+    var slant = longest * 6.2 > (W - left - right) / catN, slantH = slant ? Math.min(110, longest * 4.3) : 0; if (slant) { bottom += slantH; H += slantH; var needL = Math.min(110, longest * 4.6) - (W - left - right) / catN / 2; if (needL > left) { W += needL - left; left = needL; } }
     var all = []; c.series.forEach(function (s) { s.values.forEach(function (v) { if (!isNaN(v)) all.push(v); }); });
     var lo = c.min != null ? c.min : Math.min(0, Math.min.apply(null, all)), step = c.step || nice((Math.max.apply(null, all) - lo) / 5), hi = c.max != null ? c.max : Math.ceil(Math.max.apply(null, all) / step) * step;
     var pw = W - left - right, ph = H - top - bottom, y = function (v) { return top + ph - (v - lo) / (hi - lo || 1) * ph; };
@@ -217,7 +237,7 @@ var QR = (function () {
     if (c.numFmt && /0\.(0+)/.test(c.numFmt)) dec = /0\.(0+)/.exec(c.numFmt)[1].length;
     var fills = ['#FFFFFF', '#A6A6A6', '#000000', '#595959', '#D9D9D9'];
     var s = '<svg class="qr-chart" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" font-family="Calibri, Carlito, Arial, sans-serif" font-size="12">';
-    if (c.title) s += '<text x="' + (left + pw / 2) + '" y="18" text-anchor="middle" font-size="13">' + esc(c.title) + '</text>';
+    if (tl.length) s += lines(tl, W / 2, 16, 16, 'text-anchor="middle" font-size="13"');
     for (var g = lo; g <= hi + 1e-9; g += step) s += '<line x1="' + left + '" x2="' + (left + pw) + '" y1="' + y(g) + '" y2="' + y(g) + '" stroke="#D9D9D9"/><text x="' + (left - 6) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g.toFixed(dec) + '</text>';
     s += '<line x1="' + left + '" x2="' + (left + pw) + '" y1="' + y(lo) + '" y2="' + y(lo) + '" stroke="#000"/>';
     var n = c.cats.length || (c.series[0].values || []).length, bw = pw / n;
@@ -242,12 +262,19 @@ var QR = (function () {
       s += slant ? '<text transform="translate(' + cx.toFixed(1) + ' ' + (top + ph + 12) + ') rotate(-40)" text-anchor="end">' + esc(t) + '</text>'
                  : '<text x="' + cx + '" y="' + (top + ph + 16) + '" text-anchor="middle">' + esc(t) + '</text>';
     });
-    if (c.xlabel) s += '<text x="' + (left + pw / 2) + '" y="' + (slant ? H - legendH - 6 : top + ph + 34) + '" text-anchor="middle">' + esc(c.xlabel) + '</text>';
-    if (c.ylabel) s += '<text transform="translate(14 ' + (top + ph / 2) + ') rotate(-90)" text-anchor="middle">' + esc(c.ylabel) + '</text>';
-    if (legendH) c.series.forEach(function (se, k) {
-      var lx = left + (k % 2) * (pw / 2), ly = H - legendH + 6 + Math.floor(k / 2) * 20;
-      s += '<rect x="' + lx + '" y="' + ly + '" width="12" height="12" fill="' + (fills[k % fills.length]) + '" stroke="#000" stroke-width="0.8"/><text x="' + (lx + 18) + '" y="' + (ly + 10) + '">' + esc(se.name) + '</text>';
-    });
+    if (xl.length) s += lines(xl, left + pw / 2, top + ph + 34 + slantH, 15, 'text-anchor="middle"');
+    if (yl.length) s += '<g transform="translate(14 ' + (top + ph / 2) + ') rotate(-90)">' + lines(yl, 0, 0, 15, 'text-anchor="middle"') + '</g>';
+    if (showLeg) {
+      var ly = H - legendH + 6;
+      legRows.forEach(function (rowN, r) {
+        (two ? [2 * r, 2 * r + 1] : [r]).forEach(function (k, j) {
+          if (k >= c.series.length) return;
+          var lx = 20 + j * (legW / 2);
+          s += '<rect x="' + lx + '" y="' + ly + '" width="12" height="12" fill="' + (fills[k % fills.length]) + '" stroke="#000" stroke-width="0.8"/>' + lines(legL[k], lx + 18, ly + 10, 15, '');
+        });
+        ly += 6 + 15 * rowN;
+      });
+    }
     return s + '</svg>';
   }
   function html(q, media, opts) {
