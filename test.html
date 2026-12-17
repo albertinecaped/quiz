@@ -403,7 +403,10 @@ var QR = (function () {
   setInterval(function () {
     var now = Date.now(), d = (now - lastTick) / 1000; lastTick = now;
     if (!T.st || T.left == null || T.st.stage === 'DONE' || T.st.confirm) return;
-    if (d > 5) d = 1;                    // the computer was asleep: that time isn't counted
+    // a long gap means the computer was asleep: that time isn't counted. But a browser runs a hidden tab's timers only about once a
+    // minute after a few minutes, so while the page is hidden a gap of up to 90 seconds is real test time (else another window in
+    // front would slow the clock; Dec 17, 2026)
+    if (d > (document.hidden ? 90 : 5)) d = 1;
     T.left = Math.max(0, T.left - d);
     drawClock();
     if (T.left <= 0 && !T.busy) finishStage(true);
@@ -412,7 +415,8 @@ var QR = (function () {
   function ping() {
     return call({ action: 'tstate', token: T.token, dl: Math.round(T.left) }).then(function (j) {
       if (j.offline) return;
-      if (j.signin || !j.ok) return signIn(j.problem);
+      if (j.signin) { forget(); return signIn('Your test has ended. If you think that is a mistake, ask your teacher.'); }
+      if (!j.ok) return signIn(j.problem);
       if (j.stage !== T.st.stage || j.module !== T.st.module) return enter(j);
       T.left = j.seconds_left; T.st = j; drawClock();
     });
@@ -429,6 +433,9 @@ var QR = (function () {
     }
     if (T.view === 'break') { var b = $('bigclock'); if (b) b.textContent = c.textContent; }
   }
+
+  // who is signed in on this computer: gone at the end of a test and on "Not me" (answers still waiting to be sent are kept)
+  function forget() { ['ft_token', 'ft_user', 'ft_pin', 'ft_first'].forEach(function (k) { ls.set(k, null); }); T.token = null; }
 
   // ---------------------------------------------------------------- sign in (also on a new computer: everything saved comes back)
   function signIn(problem) {
@@ -487,7 +494,8 @@ var QR = (function () {
         [['1', 'Standard time'], ['1.5', 'Extended time (1.5x)'], ['2', 'Double time (2x)']].map(function (o, i) {
           return '<label class="opt"><input type="radio" name="d_tf" value="' + o[0] + '"' + (i === 0 ? ' checked' : '') + '> ' + o[1] + '</label>'; }).join('') +
         '<div class="hint">Choose extended or double time only if you have been approved for it.</div></div></fieldset>' +
-      '<div class="go"><button class="pill" id="dgo">' + (isNew ? 'Start the test' : 'These are right: start the test') + '</button></div><div class="problem" id="dp"></div></form>';
+      '<div class="go"><button class="pill" id="dgo">' + (isNew ? 'Start the test' : 'These are right: start the test') + '</button>' +
+        (isNew ? '<button type="button" class="pill ghost" id="dcancel">Cancel</button>' : '') + '</div><div class="problem" id="dp"></div></form>';
   }
   function readDetails(schools) {
     var o = {}; FIELDS.forEach(function (k) { var el = $('d_' + k); if (el) o[k] = el.value.trim(); });
@@ -531,7 +539,7 @@ var QR = (function () {
       '<label for="wc">PIN</label><input id="wc" inputmode="numeric" autocomplete="off" maxlength="7">' +
       '<div style="margin-top:20px"><button class="pill" id="wgo">Next</button></div><div class="problem" id="wp">' + esc(problem || '') + '</div>' +
       '<button type="button" class="linkbtn" id="haveBtn">I have a username</button></form>';
-    $('haveBtn').onclick = function () { signIn(); };
+    $('haveBtn').onclick = function () { if (location.hash) history.replaceState(null, '', location.pathname); signIn(); };
     $('wc').focus();
     $('wf').onsubmit = function (e) {
       e.preventDefault(); var pin = $('wc').value.trim(), go = $('wgo'); go.disabled = true; $('wp').textContent = '';
@@ -546,6 +554,7 @@ var QR = (function () {
   function walkinForm(pin, schools) {
     $('screen').innerHTML = detailsForm({}, schools, true, pin);
     $('d_first_name').focus();
+    $('dcancel').onclick = function () { if (location.hash) history.replaceState(null, '', location.pathname); signIn(); };   // back to the sign-in screen; nothing was saved
     $('df').onsubmit = function (e) {
       e.preventDefault(); var go = $('dgo'); go.disabled = true; $('dp').textContent = '';
       var d = readDetails(schools); d.first_name = $('d_first_name').value.trim(); d.last_name = $('d_last_name').value.trim();
@@ -565,6 +574,7 @@ var QR = (function () {
   function enter(j) {
     var newMod = !T.st || T.st.module !== j.module || T.st.stage !== j.stage;
     T.st = j; T.left = j.seconds_left; warned = j.seconds_left <= 300;
+    if (j.first_name) ls.set('ft_first', j.first_name);
     $('who').textContent = j.name; $('title').textContent = j.title;
     if (j.stage === 'DONE') return done();
     if (j.confirm) return confirmDetails();
@@ -731,7 +741,7 @@ var QR = (function () {
   }
   function done() {
     T.view = 'done'; show('screen'); setFooter(false); $('tools').innerHTML = ''; $('clock').textContent = ''; $('sync').textContent = '';
-    ls.set('ft_token', null); ls.set('ft_user', null); ls.set('ft_pin', null);   // the next person on this computer starts with an empty box
+    forget();   // the next person on this computer starts with an empty box
     $('screen').innerHTML = '<h1>You\'re done</h1><p>Your answers have been handed in. You can close this page.</p>';
   }
 
@@ -820,11 +830,19 @@ var QR = (function () {
   // ---------------------------------------------------------------- start: carry on if this computer is signed in, else sign in
   if (!T.token && location.hash === '#new') walkinPin();
   else if (T.token) {
-    call({ action: 'tstate', token: T.token, dl: null }).then(function (j) {
-      if (j.offline) { show('screen'); $('screen').innerHTML = '<p style="margin-top:80px">Waiting for the internet...</p>'; return setTimeout(function () { location.reload(); }, 4000); }
-      if (!j.ok) return signIn(j.problem);
-      enter(j);
-    });
+    // a shared computer: ask before carrying on, so the next person never walks into someone else's test (Dec 17, 2026)
+    var resume = function () {
+      call({ action: 'tstate', token: T.token, dl: null }).then(function (j) {
+        if (j.offline) { show('screen'); $('screen').innerHTML = '<p style="margin-top:80px">Waiting for the internet...</p>'; return setTimeout(function () { location.reload(); }, 4000); }
+        if (!j.ok) return signIn(j.signin ? 'Your test has ended, or it has been a long time since you were here. Sign in again with your username and PIN.' : j.problem);
+        enter(j);
+      });
+    };
+    show('screen'); setFooter(false);
+    $('screen').innerHTML = '<h1>Welcome back' + (ls.get('ft_first') ? ', ' + esc(ls.get('ft_first')) : '') + '</h1><p>This computer is signed in to a test. Is this you?</p>' +
+      '<div style="margin-top:22px;display:flex;gap:14px;justify-content:center"><button class="pill" id="yesMe">Yes, carry on</button><button class="pill ghost" id="notMe">Not me</button></div>';
+    $('yesMe').onclick = resume;
+    $('notMe').onclick = function () { forget(); signIn(); };
   } else signIn();
 })();
 </script>
