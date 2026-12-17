@@ -164,7 +164,7 @@ var QR = (function () {
   }
   function blocks(bs, media) {
     return (bs || []).map(function (b) {
-      if (b.t === 'p') return '<p class="qr-p' + (b.align === 'center' ? ' qr-c' : '') + (b.label ? ' qr-label' : '') + (b.bullet ? ' qr-bullet' : '') + '">' + runs(b.runs) + '</p>';
+      if (b.t === 'p') return '<p class="qr-p' + (b.align === 'center' ? ' qr-c' : '') + (b.label ? ' qr-label' : '') + (b.bullet ? ' qr-bullet' : '') + '"' + (b.indent ? ' style="margin-left:' + (2 * Math.min(+b.indent || 0, 4)) + 'em"' : '') + '>' + runs(b.runs) + '</p>';
       if (b.t === 'table') return '<table class="qr-t">' + b.rows.map(function (r, i) {
         return '<tr>' + r.map(function (c) { var inner = blocks(c, media); return i === 0 ? '<th>' + inner + '</th>' : '<td>' + inner + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
       if (b.t === 'img') { var src = (media || {})[b.src]; return src ? '<div class="qr-fig"><img src="' + src + '" style="width:' + (b.w || 300) + 'px;max-width:100%" alt=""></div>' : '<div class="qr-miss">[picture missing]</div>'; }
@@ -224,14 +224,14 @@ var QR = (function () {
     if (c.kind === 'line' || c.kind === 'scatter') {
       c.series.forEach(function (se, k) {
         var pts = se.values.map(function (v, i) { return (left + bw * (i + 0.5)).toFixed(1) + ',' + y(v).toFixed(1); });
-        s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + (se.color || ['#000', '#7F7F7F', '#404040'][k % 3]) + '" stroke-width="2"/>';
-        se.values.forEach(function (v, i) { s += '<circle cx="' + (left + bw * (i + 0.5)) + '" cy="' + y(v) + '" r="3" fill="' + (se.color || '#000') + '"/>'; });
+        s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + (['#000', '#7F7F7F', '#404040'][k % 3]) + '" stroke-width="2"/>';
+        se.values.forEach(function (v, i) { s += '<circle cx="' + (left + bw * (i + 0.5)) + '" cy="' + y(v) + '" r="3" fill="' + '#000' + '"/>'; });
       });
     } else {
       var gw = bw * 0.7, each = gw / c.series.length;
       c.series.forEach(function (se, k) {
         se.values.forEach(function (v, i) {
-          var x = left + bw * i + (bw - gw) / 2 + each * k, yv = y(Math.max(v, lo)), fill = se.color || fills[k % fills.length];
+          var x = left + bw * i + (bw - gw) / 2 + each * k, yv = y(Math.max(v, lo)), fill = fills[k % fills.length];
           s += '<rect x="' + x.toFixed(1) + '" y="' + yv.toFixed(1) + '" width="' + (each - 1).toFixed(1) + '" height="' + (y(lo) - yv).toFixed(1) + '" fill="' + fill + '" stroke="#000" stroke-width="0.8"/>';
           if (se.labels) s += '<text x="' + (x + each / 2).toFixed(1) + '" y="' + (yv - 4).toFixed(1) + '" text-anchor="middle" font-size="11">' + esc(String(v)) + '</text>';
         });
@@ -246,7 +246,7 @@ var QR = (function () {
     if (c.ylabel) s += '<text transform="translate(14 ' + (top + ph / 2) + ') rotate(-90)" text-anchor="middle">' + esc(c.ylabel) + '</text>';
     if (legendH) c.series.forEach(function (se, k) {
       var lx = left + (k % 2) * (pw / 2), ly = H - legendH + 6 + Math.floor(k / 2) * 20;
-      s += '<rect x="' + lx + '" y="' + ly + '" width="12" height="12" fill="' + (se.color || fills[k % fills.length]) + '" stroke="#000" stroke-width="0.8"/><text x="' + (lx + 18) + '" y="' + (ly + 10) + '">' + esc(se.name) + '</text>';
+      s += '<rect x="' + lx + '" y="' + ly + '" width="12" height="12" fill="' + (fills[k % fills.length]) + '" stroke="#000" stroke-width="0.8"/><text x="' + (lx + 18) + '" y="' + (ly + 10) + '">' + esc(se.name) + '</text>';
     });
     return s + '</svg>';
   }
