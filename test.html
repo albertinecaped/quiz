@@ -207,7 +207,20 @@ var QR = (function () {
     for (g = Y.lo; g <= Y.hi + 1e-9; g += Y.st) s += '<line x1="' + left + '" x2="' + (left + pw) + '" y1="' + py(g) + '" y2="' + py(g) + '" stroke="#D9D9D9"/><text x="' + (left - 6) + '" y="' + (py(g) + 4) + '" text-anchor="end">' + g.toFixed(dp(Y.st)) + '</text>';
     s += '<line x1="' + left + '" x2="' + (left + pw) + '" y1="' + (top + ph) + '" y2="' + (top + ph) + '" stroke="#000"/><line x1="' + left + '" x2="' + left + '" y1="' + top + '" y2="' + (top + ph) + '" stroke="#000"/>';
     c.series.forEach(function (se, k) {
-      se.xs.forEach(function (v, i) { if (!isNaN(v) && !isNaN(se.values[i])) s += mark(named ? k : 0, px(v), py(se.values[i])); });
+      if (se.line) {   // a line through the points, as Word drew it: straight or smoothed, solid or dashed
+        var P = []; se.xs.forEach(function (v, i) { if (!isNaN(v) && !isNaN(se.values[i])) P.push([px(v), py(se.values[i])]); });
+        var d = P.length ? 'M' + P[0][0].toFixed(1) + ' ' + P[0][1].toFixed(1) : '';
+        for (var j = 1; j < P.length; j++) {
+          if (se.smooth) { var p0 = P[j - 2] || P[j - 1], p1 = P[j - 1], p2 = P[j], p3 = P[j + 1] || P[j];
+            d += 'C' + (p1[0] + (p2[0] - p0[0]) / 6).toFixed(1) + ' ' + (p1[1] + (p2[1] - p0[1]) / 6).toFixed(1) + ' ' + (p2[0] - (p3[0] - p1[0]) / 6).toFixed(1) + ' ' + (p2[1] - (p3[1] - p1[1]) / 6).toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+          } else d += 'L' + P[j][0].toFixed(1) + ' ' + P[j][1].toFixed(1);
+        }
+        var da = se.dash ? (/dot/i.test(se.dash) && !/dash/i.test(se.dash) ? '2 3' : /lg|long/i.test(se.dash) ? '10 5' : '6 4') : '';
+        var cid = 'qrc' + Math.random().toString(36).slice(2, 8);   // the line stops at the edges of the plot, as in Word
+        s += '<clipPath id="' + cid + '"><rect x="' + left + '" y="' + top + '" width="' + pw + '" height="' + ph + '"/></clipPath>';
+        s += '<path clip-path="url(#' + cid + ')" d="' + d + '" fill="none" stroke="#000" stroke-width="1.6"' + (da ? ' stroke-dasharray="' + da + '"' : '') + '/>';
+      }
+      if (!se.line || se.marker !== false) se.xs.forEach(function (v, i) { if (!isNaN(v) && !isNaN(se.values[i])) s += mark(named ? k : 0, px(v), py(se.values[i])); });
       if (se.trend && se.xs.length > 1) {   // least-squares line, drawn across the plot
         var n = se.xs.length, mx = se.xs.reduce(function (a, b) { return a + b; }, 0) / n, my = se.values.reduce(function (a, b) { return a + b; }, 0) / n;
         var sxy = 0, sxx = 0; se.xs.forEach(function (v, i) { sxy += (v - mx) * (se.values[i] - my); sxx += (v - mx) * (v - mx); });
@@ -217,7 +230,9 @@ var QR = (function () {
     });
     if (tl.length) s += lines(tl, W / 2, 16, 16, 'text-anchor="middle" font-size="13"');
     if (xl.length) s += lines(xl, left + pw / 2, top + ph + 34, 15, 'text-anchor="middle"');
-    if (named) c.series.forEach(function (se, k) { var ly = H - legH + 8 + 18 * k; s += mark(k, left + 6, ly + 6) + '<text x="' + (left + 18) + '" y="' + (ly + 10) + '">' + esc(se.name || '') + '</text>'; });
+    if (named) c.series.forEach(function (se, k) { var ly = H - legH + 8 + 18 * k;
+      s += (se.line ? '<line x1="' + (left - 6) + '" x2="' + (left + 14) + '" y1="' + (ly + 6) + '" y2="' + (ly + 6) + '" stroke="#000" stroke-width="1.6"' + (se.dash ? ' stroke-dasharray="6 4"' : '') + '/>' + (se.marker !== false ? mark(k, left + 4, ly + 6) : '')
+                    : mark(k, left + 6, ly + 6)) + '<text x="' + (left + 22) + '" y="' + (ly + 10) + '">' + esc(se.name || '') + '</text>'; });
     if (yl.length) s += '<g transform="translate(14 ' + (top + ph / 2) + ') rotate(-90)">' + lines(yl, 0, 0, 15, 'text-anchor="middle"') + '</g>';
     return s + '</svg>';
   }
